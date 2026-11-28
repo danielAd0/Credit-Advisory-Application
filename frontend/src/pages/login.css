@@ -373,10 +373,13 @@
   color: #ffb4ad;
   border-color: #ff6b61;
 }
+/* Plain text, no box: the signed-out note. */
 .lg-alert.info {
-  background: #1c1c1c;
-  color: #ffffff;
-  border-color: var(--orange);
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: #b5b5b5;
 }
 .lg-alert.demo {
   background: transparent;
