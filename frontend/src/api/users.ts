@@ -5,6 +5,7 @@ import * as mockUsers from './mockUsers';
 /** Staff logins (managers and administrators), managed by an ADMIN. */
 const real = {
   listUsers: admin.listUsers,
+  getUser: admin.getUser,
   createUser: admin.createUser,
   changeRoles: admin.changeUserRoles,
   changeConsultant: admin.changeUserConsultant,

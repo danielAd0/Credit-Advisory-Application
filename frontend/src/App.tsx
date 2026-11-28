@@ -17,10 +17,14 @@ import AddManagerPage from './pages/AddManagerPage';
 import AddProductPage from './pages/AddProductPage';
 import ConsultantsPage from './pages/ConsultantsPage';
 import Dashboard from './pages/Dashboard';
+import EditBranchPage from './pages/EditBranchPage';
 import EditClientPage from './pages/EditClientPage';
+import EditEmployerPage from './pages/EditEmployerPage';
+import EditProductPage from './pages/EditProductPage';
 import ImportPage from './pages/ImportPage';
 import ClientListImportPage from './pages/ClientListImportPage';
 import LoginPage from './pages/LoginPage';
+import ManageManagerPage from './pages/ManageManagerPage';
 import ManagersPage from './pages/ManagersPage';
 import OnboardingPage from './pages/OnboardingPage';
 import UploadsPage from './pages/UploadsPage';
@@ -99,6 +103,14 @@ export default function App() {
                 }
               />
               <Route
+                path="managers/:id"
+                element={
+                  <RequireRole roles={['ADMIN']}>
+                    <ManageManagerPage />
+                  </RequireRole>
+                }
+              />
+              <Route
                 path="audit-log"
                 element={
                   <RequireRole roles={['ADMIN']}>
@@ -142,12 +154,28 @@ export default function App() {
                   </RequireRole>
                 }
               />
+              <Route
+                path="products/:id/edit"
+                element={
+                  <RequireRole roles={['ADMIN']}>
+                    <EditProductPage />
+                  </RequireRole>
+                }
+              />
               <Route path="employers" element={<EmployersPage />} />
               <Route
                 path="employers/new"
                 element={
                   <RequireRole roles={['ADMIN']}>
                     <AddEmployerPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="employers/:id/edit"
+                element={
+                  <RequireRole roles={['ADMIN']}>
+                    <EditEmployerPage />
                   </RequireRole>
                 }
               />
@@ -164,6 +192,14 @@ export default function App() {
                 element={
                   <RequireRole roles={['ADMIN']}>
                     <AddBranchPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="branches/:id/edit"
+                element={
+                  <RequireRole roles={['ADMIN']}>
+                    <EditBranchPage />
                   </RequireRole>
                 }
               />

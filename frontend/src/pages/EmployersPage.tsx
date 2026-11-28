@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   catalogue,
@@ -13,101 +13,12 @@ import ListPage from '../components/ListPage';
 import { countOf } from '../components/countOf';
 import Pager from '../components/Pager';
 import EmployerDuplicates from './EmployerDuplicates';
-import EmployerFields from './EmployerFields';
-import { employerFields, toForm, type Form } from './employerForm';
 import './addclient.css';
 import './consultants.css';
 
 const SIZE = 25;
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-interface PanelProps {
-  employer: Employer;
-  onSaved: (e: Employer) => void;
-  onClose: () => void;
-}
-
-function EmployerPanel({ employer, onSaved, onClose }: PanelProps) {
-  const [v, setV] = useState<Form>(toForm(employer));
-  const [error, setError] = useState<string | null>(null);
-  const [ok, setOk] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [current, setCurrent] = useState<Employer>(employer);
-
-  const staleText =
-    'Someone else changed this employer. Close this panel, reopen it and try again.';
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setError(null);
-    setOk(null);
-    if (!v.name.trim()) return setError('Enter the employer name.');
-    setBusy(true);
-    try {
-      const saved = await catalogue.updateEmployer(current.id, {
-        ...employerFields(v),
-        version: current.version,
-      });
-      onSaved(saved);
-      setCurrent(saved);
-      setV(toForm(saved));
-      setOk('Saved.');
-    } catch (err) {
-      setError(isStale(err) ? staleText : (detailOf(err) ?? 'Could not save the employer.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleActive() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    setOk(null);
-    try {
-      const saved = await catalogue.setEmployerActive(current.id, !current.active, current.version);
-      onSaved(saved);
-      setCurrent(saved);
-      setOk(saved.active ? 'The employer is active.' : 'The employer is deactivated.');
-    } catch (err) {
-      setError(isStale(err) ? staleText : (detailOf(err) ?? 'Could not change the employer.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="cn-panel" aria-label={`Edit ${current.name}`}>
-      <h2>Edit {current.name}</h2>
-      {error && (
-        <p className="alert error" role="alert">
-          {error}
-        </p>
-      )}
-      {ok && (
-        <p className="alert ok" role="status">
-          {ok}
-        </p>
-      )}
-      <form onSubmit={save} noValidate>
-        <EmployerFields v={v} onChange={setV} />
-        <div className="cn-actions">
-          <button type="submit" className="btn primary" disabled={busy}>
-            Save changes
-          </button>
-          <button type="button" className="btn" onClick={toggleActive} disabled={busy}>
-            {current.active ? 'Deactivate' : 'Activate'}
-          </button>
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </form>
-    </section>
-  );
-}
 
 interface MergePanelProps {
   employer: Employer;
@@ -284,7 +195,6 @@ export default function EmployersPage() {
   const [reload, setReload] = useState(0);
   const [result, setResult] = useState<PageResponse<Employer> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<Employer | null>(null);
   const [merge, setMerge] = useState<Employer | null>(null);
   const [reviewCount, setReviewCount] = useState(0);
   const [keeping, setKeeping] = useState<number | null>(null);
@@ -437,12 +347,7 @@ export default function EmployersPage() {
                 </thead>
                 <tbody>
                   {result.items.map((e) => (
-                    <tr
-                      key={e.id}
-                      className={
-                        panel?.id === e.id || merge?.id === e.id ? 'lp-selected' : undefined
-                      }
-                    >
+                    <tr key={e.id} className={merge?.id === e.id ? 'lp-selected' : undefined}>
                       <td className="lp-strong">{e.name}</td>
                       <td>{e.company ?? <span className="lp-none">Not provided</span>}</td>
                       <td>{e.employerType ?? <span className="lp-none">Not provided</span>}</td>
@@ -460,26 +365,16 @@ export default function EmployersPage() {
                       <td>
                         {isAdmin && (
                           <>
-                            <button
-                              type="button"
-                              className="btn lp-row-btn"
-                              onClick={() => {
-                                setMerge(null);
-                                setPanel(e);
-                              }}
-                            >
+                            <Link className="btn lp-row-btn" to={`/employers/${e.id}/edit`}>
                               Edit
-                            </button>
+                            </Link>
                             {e.needsReview && (
                               <>
                                 {' '}
                                 <button
                                   type="button"
                                   className="btn lp-row-btn"
-                                  onClick={() => {
-                                    setPanel(null);
-                                    setMerge(e);
-                                  }}
+                                  onClick={() => setMerge(e)}
                                 >
                                   Merge into…
                                 </button>{' '}
@@ -511,15 +406,6 @@ export default function EmployersPage() {
           </>
         )}
       </section>
-
-      {panel && (
-        <EmployerPanel
-          key={panel.id}
-          employer={panel}
-          onSaved={() => setReload((n) => n + 1)}
-          onClose={() => setPanel(null)}
-        />
-      )}
 
       {merge && (
         <MergePanel

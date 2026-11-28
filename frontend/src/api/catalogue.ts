@@ -16,10 +16,12 @@ const useMock = import.meta.env.VITE_USE_MOCK === 'true';
 
 const real = {
   listProducts: admin.listProducts,
+  getProduct: admin.getProduct,
   createProduct: admin.createProduct,
   updateProduct: admin.updateProduct,
   setProductActive: admin.setProductActive,
   listEmployers: admin.listEmployers,
+  getEmployer: admin.getEmployer,
   createEmployer: admin.createEmployer,
   updateEmployer: admin.updateEmployer,
   setEmployerActive: admin.setEmployerActive,
@@ -28,6 +30,7 @@ const real = {
   duplicateSuggestions: admin.duplicateSuggestions,
   mergeEmployerGroup: admin.mergeEmployerGroup,
   listProductQuotations: admin.listProductQuotations,
+  getProductQuotation: admin.getProductQuotation,
   createProductQuotation: admin.createProductQuotation,
   updateProductQuotation: admin.updateProductQuotation,
   setProductQuotationActive: admin.setProductQuotationActive,

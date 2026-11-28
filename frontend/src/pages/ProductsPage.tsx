@@ -1,12 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { catalogue, detailOf, isStale, type PageResponse, type Product } from '../api';
+import { catalogue, type PageResponse, type Product } from '../api';
 import { hasAnyRole, useSession } from '../auth/useAuth';
 import ListPage from '../components/ListPage';
 import { countOf } from '../components/countOf';
 import Pager from '../components/Pager';
-import ProductFields from './ProductFields';
-import { productFields, toForm, type Form } from './productForm';
 import './addclient.css';
 import './consultants.css';
 
@@ -14,93 +12,6 @@ const SIZE = 25;
 
 const money = (n: number | null) =>
   n === null ? 'Negotiated' : `R ${n.toLocaleString('en-ZA', { minimumFractionDigits: 2 })}`;
-
-interface PanelProps {
-  product: Product;
-  onSaved: (p: Product) => void;
-  onClose: () => void;
-}
-
-function ProductPanel({ product, onSaved, onClose }: PanelProps) {
-  const [v, setV] = useState<Form>(toForm(product));
-  const [error, setError] = useState<string | null>(null);
-  const [ok, setOk] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [current, setCurrent] = useState<Product>(product);
-
-  const staleText = 'Someone else changed this product. Close this panel, reopen it and try again.';
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setError(null);
-    setOk(null);
-    const checked = productFields(v);
-    if (checked.error !== undefined) return setError(checked.error);
-    setBusy(true);
-    try {
-      const saved = await catalogue.updateProduct(current.id, {
-        ...checked.fields,
-        version: current.version,
-      });
-      onSaved(saved);
-      setCurrent(saved);
-      setV(toForm(saved));
-      setOk('Saved.');
-    } catch (err) {
-      setError(isStale(err) ? staleText : (detailOf(err) ?? 'Could not save the product.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleActive() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    setOk(null);
-    try {
-      const saved = await catalogue.setProductActive(current.id, !current.active, current.version);
-      onSaved(saved);
-      setCurrent(saved);
-      setOk(saved.active ? 'The product is active.' : 'The product is deactivated.');
-    } catch (err) {
-      setError(isStale(err) ? staleText : (detailOf(err) ?? 'Could not change the product.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="cn-panel" aria-label={`Edit ${current.name}`}>
-      <h2>Edit {current.name}</h2>
-      {error && (
-        <p className="alert error" role="alert">
-          {error}
-        </p>
-      )}
-      {ok && (
-        <p className="alert ok" role="status">
-          {ok}
-        </p>
-      )}
-      <form onSubmit={save} noValidate>
-        <ProductFields v={v} onChange={setV} codeLocked />
-        <div className="cn-actions">
-          <button type="submit" className="btn primary" disabled={busy}>
-            Save changes
-          </button>
-          <button type="button" className="btn" onClick={toggleActive} disabled={busy}>
-            {current.active ? 'Deactivate' : 'Activate'}
-          </button>
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </form>
-    </section>
-  );
-}
 
 export default function ProductsPage() {
   const session = useSession();
@@ -110,10 +21,8 @@ export default function ProductsPage() {
   const [query, setQuery] = useState('');
   const [state, setState] = useState<'all' | 'active' | 'inactive'>('all');
   const [pageNo, setPageNo] = useState(0);
-  const [reload, setReload] = useState(0);
   const [result, setResult] = useState<PageResponse<Product> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<Product | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -141,7 +50,7 @@ export default function ProductsPage() {
     return () => {
       live = false;
     };
-  }, [query, state, pageNo, reload]);
+  }, [query, state, pageNo]);
 
   return (
     <ListPage
@@ -212,7 +121,7 @@ export default function ProductsPage() {
                 </thead>
                 <tbody>
                   {result.items.map((p) => (
-                    <tr key={p.id} className={panel?.id === p.id ? 'lp-selected' : undefined}>
+                    <tr key={p.id}>
                       <td className="lp-code">{p.code}</td>
                       <td className="lp-strong">{p.name}</td>
                       <td className={p.standardPrice === null ? 'num lp-none' : 'num'}>
@@ -232,13 +141,9 @@ export default function ProductsPage() {
                       </td>
                       <td>
                         {isAdmin && (
-                          <button
-                            type="button"
-                            className="btn lp-row-btn"
-                            onClick={() => setPanel(p)}
-                          >
+                          <Link className="btn lp-row-btn" to={`/products/${p.id}/edit`}>
                             Edit
-                          </button>
+                          </Link>
                         )}
                       </td>
                     </tr>
@@ -256,15 +161,6 @@ export default function ProductsPage() {
           </>
         )}
       </section>
-
-      {panel && (
-        <ProductPanel
-          key={panel.id}
-          product={panel}
-          onSaved={() => setReload((n) => n + 1)}
-          onClose={() => setPanel(null)}
-        />
-      )}
     </ListPage>
   );
 }

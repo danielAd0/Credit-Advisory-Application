@@ -155,6 +155,8 @@ export const listUsers = (
   params: { search?: string; role?: Role; page?: number; size?: number } = {},
 ) => api<PageResponse<UserAccount>>(`/api/users${query(params)}`);
 
+export const getUser = (id: number) => api<UserAccount>(`/api/users/${id}`);
+
 export const createUser = (input: {
   email: string;
   temporaryPassword: string;
@@ -177,6 +179,8 @@ export const resetPassword = (userId: number, temporaryPassword: string) =>
 export const listProducts = (
   params: { search?: string; active?: boolean; page?: number; size?: number } = {},
 ) => api<PageResponse<Product>>(`/api/products${query(params)}`);
+
+export const getProduct = (id: number) => api<Product>(`/api/products/${id}`);
 
 export const createProduct = (input: {
   code: string;
@@ -213,6 +217,8 @@ export const listEmployers = (
   } = {},
 ) => api<PageResponse<Employer>>(`/api/employers${query(params)}`);
 
+export const getEmployer = (id: number) => api<Employer>(`/api/employers/${id}`);
+
 export const createEmployer = (input: {
   name: string;
   company?: string | null;
@@ -246,6 +252,9 @@ export const keepEmployer = (id: number, version: number) =>
 export const listProductQuotations = (
   params: { search?: string; active?: boolean; page?: number; size?: number } = {},
 ) => api<PageResponse<ProductQuotation>>(`/api/product-quotations${query(params)}`);
+
+export const getProductQuotation = (id: number) =>
+  api<ProductQuotation>(`/api/product-quotations/${id}`);
 
 export const createProductQuotation = (input: { name: string }) =>
   api<ProductQuotation>('/api/product-quotations', json('POST', input));

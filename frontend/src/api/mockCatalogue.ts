@@ -139,6 +139,13 @@ export async function listProducts(
   return page(all, params.page ?? 0, params.size ?? 25);
 }
 
+export async function getProduct(id: number): Promise<Product> {
+  await delay();
+  const p = products.find((x) => x.id === id);
+  if (!p) throw problem(404, 'product:not-found', 'Product not found.');
+  return { ...p };
+}
+
 export async function createProduct(input: ProductInput & { code: string }): Promise<Product> {
   await delay();
   const code = input.code
@@ -212,6 +219,13 @@ export async function listEmployers(
     .filter((e) => !q || e.name.toLowerCase().includes(q))
     .sort((a, b) => a.name.localeCompare(b.name));
   return page(all, params.page ?? 0, params.size ?? 25);
+}
+
+export async function getEmployer(id: number): Promise<Employer> {
+  await delay();
+  const e = employers.find((x) => x.id === id);
+  if (!e) throw problem(404, 'employer:not-found', 'Employer not found.');
+  return { ...e };
 }
 
 export async function createEmployer(input: EmployerInput): Promise<Employer> {
@@ -415,6 +429,13 @@ export async function listProductQuotations(
 
 const duplicateQuotation = (name: string, exceptId: number) =>
   productQuotations.some((x) => x.id !== exceptId && x.name.toLowerCase() === name.toLowerCase());
+
+export async function getProductQuotation(id: number): Promise<ProductQuotation> {
+  await delay();
+  const x = productQuotations.find((k) => k.id === id);
+  if (!x) throw problem(404, 'product-quotation:not-found', 'Branch not found.');
+  return { ...x };
+}
 
 export async function createProductQuotation(input: { name: string }): Promise<ProductQuotation> {
   await delay();

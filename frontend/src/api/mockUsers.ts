@@ -87,6 +87,12 @@ export async function listUsers(
   };
 }
 
+export async function getUser(id: number): Promise<UserAccount> {
+  await delay();
+  const u = find(id);
+  return { ...u, roles: [...u.roles] };
+}
+
 export async function createUser(input: {
   email: string;
   temporaryPassword: string;

@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { catalogue, detailOf, isStale, type PageResponse, type ProductQuotation } from '../api';
+import { catalogue, type PageResponse, type ProductQuotation } from '../api';
 import { hasAnyRole, useSession } from '../auth/useAuth';
 import ListPage from '../components/ListPage';
 import { countOf } from '../components/countOf';
@@ -10,113 +10,6 @@ import './consultants.css';
 
 const SIZE = 25;
 
-interface PanelProps {
-  quotation: ProductQuotation;
-  onSaved: (q: ProductQuotation) => void;
-  onClose: () => void;
-}
-
-function QuotationPanel({ quotation, onSaved, onClose }: PanelProps) {
-  const [name, setName] = useState(quotation.name);
-  const [error, setError] = useState<string | null>(null);
-  const [ok, setOk] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [current, setCurrent] = useState<ProductQuotation>(quotation);
-
-  const staleText = 'Someone else changed this branch. Close this panel, reopen it and try again.';
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setError(null);
-    setOk(null);
-    if (!name.trim()) return setError('Enter the branch name.');
-    setBusy(true);
-    try {
-      const saved = await catalogue.updateProductQuotation(current.id, {
-        name: name.trim(),
-        version: current.version,
-      });
-      onSaved(saved);
-      setCurrent(saved);
-      setName(saved.name);
-      setOk('Saved.');
-    } catch (err) {
-      setError(isStale(err) ? staleText : (detailOf(err) ?? 'Could not save the branch.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleActive() {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    setOk(null);
-    try {
-      const saved = await catalogue.setProductQuotationActive(
-        current.id,
-        !current.active,
-        current.version,
-      );
-      onSaved(saved);
-      setCurrent(saved);
-      setOk(
-        saved.active
-          ? 'The branch is active.'
-          : 'The branch is deactivated. Clients that have it keep it, but it can no longer be chosen.',
-      );
-    } catch (err) {
-      setError(isStale(err) ? staleText : (detailOf(err) ?? 'Could not change the branch.'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <section className="cn-panel" aria-label={`Edit ${current.name}`}>
-      <h2>Edit {current.name}</h2>
-      {error && (
-        <p className="alert error" role="alert">
-          {error}
-        </p>
-      )}
-      {ok && (
-        <p className="alert ok" role="status">
-          {ok}
-        </p>
-      )}
-      <form onSubmit={save} noValidate>
-        <div className="ac-field">
-          <label htmlFor="pq-name">Name</label>
-          <input
-            id="pq-name"
-            value={name}
-            maxLength={100}
-            onChange={(e) => setName(e.target.value)}
-            autoComplete="off"
-          />
-          <p className="ac-hint">
-            Names must be unique, ignoring capitals and extra spaces. A rename shows on every client
-            that has it.
-          </p>
-        </div>
-        <div className="cn-actions">
-          <button type="submit" className="btn primary" disabled={busy}>
-            Save changes
-          </button>
-          <button type="button" className="btn" onClick={toggleActive} disabled={busy}>
-            {current.active ? 'Deactivate' : 'Activate'}
-          </button>
-          <button type="button" className="btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </form>
-    </section>
-  );
-}
-
 /** The branch list (C_BRANCHNAME in the old spreadsheets). Admins manage it. */
 export default function ProductQuotationsPage() {
   const session = useSession();
@@ -125,10 +18,8 @@ export default function ProductQuotationsPage() {
   const [query, setQuery] = useState('');
   const [state, setState] = useState<'all' | 'active' | 'inactive'>('all');
   const [pageNo, setPageNo] = useState(0);
-  const [reload, setReload] = useState(0);
   const [result, setResult] = useState<PageResponse<ProductQuotation> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<ProductQuotation | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -156,7 +47,7 @@ export default function ProductQuotationsPage() {
     return () => {
       live = false;
     };
-  }, [query, state, pageNo, reload]);
+  }, [query, state, pageNo]);
 
   return (
     <ListPage
@@ -225,7 +116,7 @@ export default function ProductQuotationsPage() {
                 </thead>
                 <tbody>
                   {result.items.map((q) => (
-                    <tr key={q.id} className={panel?.id === q.id ? 'lp-selected' : undefined}>
+                    <tr key={q.id}>
                       <td className="lp-strong">{q.name}</td>
                       <td>
                         <span className={`badge ${q.active ? 'active' : 'inactive'}`}>
@@ -234,13 +125,9 @@ export default function ProductQuotationsPage() {
                       </td>
                       <td>
                         {isAdmin && (
-                          <button
-                            type="button"
-                            className="btn lp-row-btn"
-                            onClick={() => setPanel(q)}
-                          >
+                          <Link className="btn lp-row-btn" to={`/branches/${q.id}/edit`}>
                             Edit
-                          </button>
+                          </Link>
                         )}
                       </td>
                     </tr>
@@ -258,15 +145,6 @@ export default function ProductQuotationsPage() {
           </>
         )}
       </section>
-
-      {panel && (
-        <QuotationPanel
-          key={panel.id}
-          quotation={panel}
-          onSaved={() => setReload((n) => n + 1)}
-          onClose={() => setPanel(null)}
-        />
-      )}
     </ListPage>
   );
 }
