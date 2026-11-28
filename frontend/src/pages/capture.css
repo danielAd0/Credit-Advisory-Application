@@ -231,6 +231,10 @@
   margin-top: 0.75rem;
 }
 
+a.ca-submit {
+  justify-content: center;
+}
+
 .ca-done {
   max-width: 34rem;
 }

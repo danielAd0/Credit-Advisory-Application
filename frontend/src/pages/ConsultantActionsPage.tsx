@@ -522,6 +522,11 @@ export default function ConsultantActionsPage() {
             <Link className="btn" to="/reports">
               View reports
             </Link>
+            {!editing && (
+              <Link className="btn" to={`/clients/${client.id}`}>
+                Close
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -827,6 +832,11 @@ export default function ConsultantActionsPage() {
           >
             {saving ? 'Saving...' : editing ? 'Save changes' : 'Submit transaction'}
           </button>
+          {editing && (
+            <Link className="btn ca-submit" to={client ? `/clients/${client.id}` : '/clients'}>
+              Close
+            </Link>
+          )}
         </aside>
       </form>
     </div>
