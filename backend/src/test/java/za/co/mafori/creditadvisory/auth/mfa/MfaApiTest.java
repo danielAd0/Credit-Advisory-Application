@@ -170,6 +170,35 @@ class MfaApiTest extends ApiTestBase {
     }
 
     @Test
+    void eachStepOfATwoStepSignInIsAudited() {
+        Enrolment enrolment = enrol(signIn(THANDI), THANDI);
+        assertThat(auditCount("SIGN_IN_PASSWORD_ACCEPTED")).isEqualTo(1);
+        assertThat(auditCount("SIGN_IN_SUCCEEDED")).as("set-up completes the sign-in").isEqualTo(1);
+
+        ApiClient laptop = browser();
+        laptop.signIn(THANDI, PASSWORD);
+        assertThat(auditCount("SIGN_IN_PASSWORD_ACCEPTED")).isEqualTo(2);
+        assertThat(auditCount("SIGN_IN_SUCCEEDED")).as("not signed in until the code").isEqualTo(1);
+
+        send(laptop, "/api/auth/mfa/verify", wrongCode(enrolment.secret()));
+        assertThat(auditCount("MFA_CODE_FAILED")).isEqualTo(1);
+        assertThat(auditCount("SIGN_IN_SUCCEEDED")).isEqualTo(1);
+
+        send(laptop, "/api/auth/mfa/verify", nextCode(THANDI, enrolment.secret()));
+
+        ApiClient phone = browser();
+        phone.signIn(THANDI, PASSWORD);
+        phone.post("/api/auth/mfa/recovery", """
+                {"recoveryCode":"%s"}""".formatted(enrolment.recoveryCodes().get(0)));
+
+        assertThat(jdbc.queryForList("""
+                select metadata ->> 'method' from audit_logs where action = 'SIGN_IN_SUCCEEDED' order by id
+                """, String.class)).containsExactly("new-authenticator", "authenticator", "recovery-code");
+        assertThat(jdbc.queryForList("select metadata::text from audit_logs where action like 'SIGN_IN%'",
+                String.class)).noneMatch(m -> m.contains(PASSWORD) || m.contains(enrolment.recoveryCodes().get(0)));
+    }
+
+    @Test
     void aCodeIsAcceptedOnlyOnce() {
         Enrolment enrolment = enrol(signIn(THANDI), THANDI);
         String code = nextCode(THANDI, enrolment.secret());

@@ -18,8 +18,10 @@ class AuditLogApiTest extends ApiTestBase {
     private long lockedUserId;
 
     /**
-     * Produces a few known entries: CONSULTANT_CREATED, CONSULTANT_STATUS_CHANGED,
-     * ACCOUNT_LOCKED.
+     * Produces nine known entries, oldest first: SIGN_IN_SUCCEEDED (the admin),
+     * CONSULTANT_CREATED, CONSULTANT_STATUS_CHANGED, five SIGN_IN_FAILED and
+     * ACCOUNT_LOCKED (the fifth failure locks the account, in the same
+     * transaction).
      */
     @BeforeEach
     void createEntries() {
@@ -43,14 +45,17 @@ class AuditLogApiTest extends ApiTestBase {
         ApiClient.Response page = admin.get("/api/audit-logs");
 
         assertThat(page.status()).as(page.body()).isEqualTo(200);
-        assertThat(page.number("$.totalItems")).isEqualTo(3);
-        assertThat(page.texts("$.items[*].action"))
-                .containsExactly("ACCOUNT_LOCKED", "CONSULTANT_STATUS_CHANGED", "CONSULTANT_CREATED");
+        assertThat(page.number("$.totalItems")).isEqualTo(9);
+        assertThat(page.texts("$.items[*].action")).containsExactly("ACCOUNT_LOCKED",
+                "SIGN_IN_FAILED", "SIGN_IN_FAILED", "SIGN_IN_FAILED", "SIGN_IN_FAILED", "SIGN_IN_FAILED",
+                "CONSULTANT_STATUS_CHANGED", "CONSULTANT_CREATED", "SIGN_IN_SUCCEEDED");
 
         // Metadata comes back as a real JSON object, not a string.
-        assertThat(page.text("$.items[1].metadata.reason")).isEqualTo("Under investigation");
-        assertThat(page.text("$.items[1].metadata.to")).isEqualTo("SUSPENDED");
-        assertThat(page.text("$.items[1].actor.email")).isEqualTo(ADMIN_EMAIL);
+        assertThat(page.text("$.items[6].metadata.reason")).isEqualTo("Under investigation");
+        assertThat(page.text("$.items[6].metadata.to")).isEqualTo("SUSPENDED");
+        assertThat(page.text("$.items[6].actor.email")).isEqualTo(ADMIN_EMAIL);
+        assertThat(page.text("$.items[1].metadata.reason")).isEqualTo("wrong-password");
+        assertThat(page.text("$.items[8].actor.email")).isEqualTo(ADMIN_EMAIL);
 
         // Nobody was signed in when the account locked.
         assertThat(page.value("$.items[0].actor")).isNull();
@@ -67,7 +72,8 @@ class AuditLogApiTest extends ApiTestBase {
                 .texts("$.items[*].action"))
                 .containsExactly("CONSULTANT_STATUS_CHANGED", "CONSULTANT_CREATED");
 
-        assertThat(admin.get("/api/audit-logs?actorUserId=" + adminId).number("$.totalItems")).isEqualTo(2);
+        // The admin's own sign-in, the consultant created, the status changed.
+        assertThat(admin.get("/api/audit-logs?actorUserId=" + adminId).number("$.totalItems")).isEqualTo(3);
     }
 
     @Test
@@ -76,18 +82,18 @@ class AuditLogApiTest extends ApiTestBase {
         String inAnHour = Instant.now().plus(1, ChronoUnit.HOURS).toString();
 
         assertThat(admin.get("/api/audit-logs?from=" + hourAgo + "&to=" + inAnHour).number("$.totalItems"))
-                .isEqualTo(3);
+                .isEqualTo(9);
         assertThat(admin.get("/api/audit-logs?from=" + inAnHour).number("$.totalItems")).isZero();
     }
 
     @Test
     void pagingWorks() {
         ApiClient.Response first = admin.get("/api/audit-logs?size=2");
-        ApiClient.Response second = admin.get("/api/audit-logs?size=2&page=1");
+        ApiClient.Response last = admin.get("/api/audit-logs?size=2&page=4");
 
-        assertThat(first.number("$.totalPages")).isEqualTo(2);
-        assertThat(first.texts("$.items[*].action")).containsExactly("ACCOUNT_LOCKED", "CONSULTANT_STATUS_CHANGED");
-        assertThat(second.texts("$.items[*].action")).containsExactly("CONSULTANT_CREATED");
+        assertThat(first.number("$.totalPages")).isEqualTo(5);
+        assertThat(first.texts("$.items[*].action")).containsExactly("ACCOUNT_LOCKED", "SIGN_IN_FAILED");
+        assertThat(last.texts("$.items[*].action")).containsExactly("SIGN_IN_SUCCEEDED");
     }
 
     @Test

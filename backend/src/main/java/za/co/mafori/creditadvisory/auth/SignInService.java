@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import jakarta.transaction.Transactional;
 import za.co.mafori.creditadvisory.audit.AuditLogWriter;
+import za.co.mafori.creditadvisory.auth.SignInAudit.Reason;
 import za.co.mafori.creditadvisory.common.web.ApiException;
 import za.co.mafori.creditadvisory.user.UserAccount;
 import za.co.mafori.creditadvisory.user.UserAccountRepository;
@@ -21,6 +22,7 @@ public class SignInService {
     private final PasswordEncoder passwordEncoder;
     private final AuthProperties properties;
     private final AuditLogWriter audit;
+    private final SignInAudit signIns;
     private final Clock clock = Clock.systemUTC();
 
     /**
@@ -30,11 +32,12 @@ public class SignInService {
     private final String timingHash;
 
     public SignInService(UserAccountRepository users, PasswordEncoder passwordEncoder, AuthProperties properties,
-            AuditLogWriter audit) {
+            AuditLogWriter audit, SignInAudit signIns) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
         this.audit = audit;
+        this.signIns = signIns;
         this.timingHash = passwordEncoder.encode("timing-equaliser-not-a-real-password");
     }
 
@@ -50,6 +53,7 @@ public class SignInService {
         Optional<UserAccount> found = users.findByEmailForSignIn(UserAccount.normalizeEmail(email));
         if (found.isEmpty()) {
             passwordEncoder.matches(rawPassword, timingHash);
+            signIns.failed(null, Reason.UNKNOWN_ACCOUNT);
             return Optional.empty();
         }
 
@@ -59,11 +63,13 @@ public class SignInService {
             // Do not check the real password while locked: the answer must look the same
             // either way.
             passwordEncoder.matches(rawPassword, timingHash);
+            signIns.failed(user.getId(), Reason.ACCOUNT_LOCKED);
             return Optional.empty();
         }
 
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
             user.recordFailedSignIn(now, properties.maxFailedAttempts(), properties.lockDuration());
+            signIns.failed(user.getId(), Reason.WRONG_PASSWORD);
             if (user.isLocked(now)) {
                 // This failure locked the account. Saved in the same transaction as the lock.
                 audit.record("ACCOUNT_LOCKED", "USER", user.getId(),
@@ -74,6 +80,7 @@ public class SignInService {
 
         if (!user.canSignIn(now)) {
             // Disabled, or the linked consultant is INACTIVE / SUSPENDED (FR-18).
+            signIns.failed(user.getId(), Reason.ACCOUNT_DISABLED);
             return Optional.empty();
         }
 

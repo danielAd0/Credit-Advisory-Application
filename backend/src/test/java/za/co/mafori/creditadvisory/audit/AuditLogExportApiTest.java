@@ -26,7 +26,10 @@ class AuditLogExportApiTest extends ApiTestBase {
     private ApiClient admin;
     private long consultantId;
 
-    /** Two known entries: CONSULTANT_CREATED, then CONSULTANT_STATUS_CHANGED. */
+    /**
+     * Three known entries: SIGN_IN_SUCCEEDED (the admin), CONSULTANT_CREATED, then
+     * CONSULTANT_STATUS_CHANGED.
+     */
     @BeforeEach
     void createEntries() {
         admin = signIn(ADMIN_EMAIL);
@@ -79,7 +82,7 @@ class AuditLogExportApiTest extends ApiTestBase {
         assertThat(body).doesNotContain("AUDIT_LOG_EXPORTED");
         assertThat(exported()).isEqualTo(1);
         assertThat(jdbc.queryForObject("select metadata ->> 'rows' from audit_logs"
-                + " where action = 'AUDIT_LOG_EXPORTED'", String.class)).isEqualTo("2");
+                + " where action = 'AUDIT_LOG_EXPORTED'", String.class)).isEqualTo("3");
         assertThat(jdbc.queryForObject("select actor_user_id from audit_logs where action = 'AUDIT_LOG_EXPORTED'",
                 Long.class)).isEqualTo(adminId);
 

@@ -38,16 +38,18 @@ public class AuthController {
     private final CurrentAccountService accounts;
     private final LoginRateLimiter rateLimiter;
     private final MfaService mfa;
+    private final SignInAudit signIns;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AuthenticationManager authenticationManager,
             SecurityContextRepository securityContextRepository, CurrentAccountService accounts,
-            LoginRateLimiter rateLimiter, MfaService mfa) {
+            LoginRateLimiter rateLimiter, MfaService mfa, SignInAudit signIns) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.accounts = accounts;
         this.rateLimiter = rateLimiter;
         this.mfa = mfa;
+        this.signIns = signIns;
     }
 
     /**
@@ -94,6 +96,13 @@ public class AuthController {
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.authorities()));
         contextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);
+
+        // After the context is set, so the entry's actor is the person signing in.
+        if (principal.mfaPending()) {
+            signIns.passwordAccepted(principal.userId());
+        } else {
+            signIns.succeeded(principal.userId(), SignInAudit.Method.PASSWORD);
+        }
 
         return accounts.describe(principal);
     }

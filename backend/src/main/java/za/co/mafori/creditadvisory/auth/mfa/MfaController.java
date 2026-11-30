@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import za.co.mafori.creditadvisory.auth.AppUserPrincipal;
 import za.co.mafori.creditadvisory.auth.CurrentAccountService;
 import za.co.mafori.creditadvisory.auth.MeResponse;
+import za.co.mafori.creditadvisory.auth.SignInAudit;
+import za.co.mafori.creditadvisory.auth.SignInAudit.Method;
 import za.co.mafori.creditadvisory.common.web.ApiException;
 
 /**
@@ -35,13 +37,15 @@ public class MfaController {
     private final MfaService mfa;
     private final CurrentAccountService accounts;
     private final SecurityContextRepository securityContextRepository;
+    private final SignInAudit signIns;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
     public MfaController(MfaService mfa, CurrentAccountService accounts,
-            SecurityContextRepository securityContextRepository) {
+            SecurityContextRepository securityContextRepository, SignInAudit signIns) {
         this.mfa = mfa;
         this.accounts = accounts;
         this.securityContextRepository = securityContextRepository;
+        this.signIns = signIns;
     }
 
     /** First time: a new secret for the authenticator app (shown as a QR code). */
@@ -69,7 +73,7 @@ public class MfaController {
         return switch (enabled.result()) {
             case OK -> {
                 session.removeAttribute(PENDING_SECRET);
-                AppUserPrincipal verified = markVerified(principal, request, response);
+                AppUserPrincipal verified = markVerified(principal, Method.NEW_AUTHENTICATOR, request, response);
                 yield new MfaEnabledResponse(enabled.recoveryCodes(), accounts.describe(verified));
             }
             case ALREADY_SET_UP -> throw ApiException.conflict("auth:mfa-already-set-up", "Already set up",
@@ -83,7 +87,8 @@ public class MfaController {
     public MeResponse verify(@AuthenticationPrincipal AppUserPrincipal principal,
             @Valid @RequestBody MfaCodeRequest body, HttpServletRequest request, HttpServletResponse response) {
         requirePending(principal);
-        return finish(mfa.verify(principal.userId(), body.code()), principal, request, response);
+        return finish(mfa.verify(principal.userId(), body.code()), Method.AUTHENTICATOR, principal, request,
+                response);
     }
 
     /** Lost phone: a recovery code instead of the app's code. */
@@ -92,13 +97,14 @@ public class MfaController {
             @Valid @RequestBody RecoveryCodeRequest body, HttpServletRequest request,
             HttpServletResponse response) {
         requirePending(principal);
-        return finish(mfa.recover(principal.userId(), body.recoveryCode()), principal, request, response);
+        return finish(mfa.recover(principal.userId(), body.recoveryCode()), Method.RECOVERY_CODE, principal,
+                request, response);
     }
 
-    private MeResponse finish(MfaService.Result result, AppUserPrincipal principal, HttpServletRequest request,
-            HttpServletResponse response) {
+    private MeResponse finish(MfaService.Result result, Method method, AppUserPrincipal principal,
+            HttpServletRequest request, HttpServletResponse response) {
         return switch (result) {
-            case OK -> accounts.describe(markVerified(principal, request, response));
+            case OK -> accounts.describe(markVerified(principal, method, request, response));
             case NOT_SET_UP -> throw ApiException.conflict("auth:mfa-setup-required", "Set-up required",
                     "No authenticator is set up yet. Set one up first (POST /api/auth/mfa/setup).");
             case LOCKED -> {
@@ -123,8 +129,11 @@ public class MfaController {
                 "The code is not correct. Enter the code your authenticator app shows now.");
     }
 
-    /** Both steps done: a new session id, and the session is no longer pending. */
-    private AppUserPrincipal markVerified(AppUserPrincipal principal, HttpServletRequest request,
+    /**
+     * Both steps done: a new session id, the session is no longer pending, and the
+     * sign-in is recorded (SIGN_IN_SUCCEEDED).
+     */
+    private AppUserPrincipal markVerified(AppUserPrincipal principal, Method method, HttpServletRequest request,
             HttpServletResponse response) {
         AppUserPrincipal verified = principal.afterMfa();
         request.changeSessionId();
@@ -133,6 +142,7 @@ public class MfaController {
                 UsernamePasswordAuthenticationToken.authenticated(verified, null, verified.authorities()));
         contextHolder.setContext(context);
         securityContextRepository.saveContext(context, request, response);
+        signIns.succeeded(verified.userId(), method);
         return verified;
     }
 
