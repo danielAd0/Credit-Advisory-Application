@@ -75,3 +75,6 @@ desktop.ini
 
 # Emails saved by tools/fake-graph-mail.mjs (local testing only)
 mail-outbox/
+
+# Blank export template: no client data (see docs/weekly-workbook-export-design.md)
+!backend/src/main/resources/export/weekly-register-template.xlsx
