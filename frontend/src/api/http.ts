@@ -164,6 +164,26 @@ export async function apiFile(path: string, init: RequestInit = {}): Promise<Blo
   return res.blob();
 }
 
+/** A file download with the name the server gave it (Content-Disposition), if any. */
+export async function apiFileNamed(
+  path: string,
+  init: RequestInit = {},
+): Promise<{ blob: Blob; fileName: string | null }> {
+  const res = await send(path, init);
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+  const plain = /filename="([^"]+)"/i.exec(disposition);
+  let fileName: string | null = plain?.[1] ?? null;
+  if (encoded) {
+    try {
+      fileName = decodeURIComponent(encoded[1]);
+    } catch {
+      // keep the plain name
+    }
+  }
+  return { blob: await res.blob(), fileName };
+}
+
 export async function signOut(): Promise<void> {
   const token = readCookie('XSRF-TOKEN');
   await fetch('/api/auth/logout', {

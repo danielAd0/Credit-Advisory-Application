@@ -356,6 +356,27 @@ Week,2026-09-14 to 2026-09-20,4,3,133600.00,103425.00,600000.00,No
 
 **Frontend:** a plain link works, because the session cookie is sent with it: `<a href="/api/reports/weeks/2026-09-14/summary.csv">Download</a>`. No CSRF token is needed (it is a GET).
 
+### The week as an Excel workbook (ADMIN only)
+
+`GET /api/reports/weeks/{weekStarting}/workbook.xlsx` returns the week in the business's own workbook layout:
+the seven day sheets (one row per sale, **with full ID numbers**), the Report and Breakdown sheets rebuilt
+with formulas over the day sheets, and the Dashboard charts. Design: `docs/weekly-workbook-export-design.md`.
+
+```
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+Content-Disposition: attachment; filename="Credit Advisory Online Dashboard (14 - 18 Sep 2026).xlsx"
+Cache-Control: no-store
+```
+
+- **Password first:** the admin must have re-entered their password (`POST /api/auth/reauthenticate`, section 2 of
+  `docs/api-auth-consultants-clients.md`) within the confirmation window (5 minutes). Otherwise `403` with type
+  `urn:credit-advisory:auth:reauthentication-required`, and nothing is audited.
+- `403` for MANAGER and CONSULTANT, `400` if `weekStarting` is not a Monday, `404` if the week has no sales.
+- **Audit:** `WEEKLY_WORKBOOK_EXPORTED` with `weekStarting`, `rows` and `consultants`. No ID numbers or names.
+- **Frontend:** "Download as Excel workbook" on the Reports page (week view, admins only). It always asks for the
+  admin's password, calls `/api/auth/reauthenticate`, then downloads the file with `fetch` (a plain link would be
+  refused without the password).
+
 ---
 
 ## 8. Not built yet

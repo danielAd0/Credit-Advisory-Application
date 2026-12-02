@@ -409,7 +409,7 @@ public class ReportService {
      * The reporting week's id, if it has imported or typed-in sales
      * (WEEK_HAS_SALES).
      */
-    private long findWeekWithSales(LocalDate monday) {
+    long findWeekWithSales(LocalDate monday) {
         List<Long> ids = jdbc.queryForList("""
                 select w.id from reporting_weeks w
                 where w.week_starting = ? and """ + WEEK_HAS_SALES, Long.class, monday);

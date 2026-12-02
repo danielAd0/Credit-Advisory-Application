@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   data,
   detailOf,
+  features,
   reports,
   type BudgetResponse,
   type ConsultantSummary,
@@ -23,6 +24,7 @@ import {
   RangeSummary,
 } from './RangeReport';
 import { Download, Failed, KpiRow } from './reportParts';
+import DownloadWeekWorkbook from '../components/DownloadWeekWorkbook';
 import { compact, DAY_NAMES, day, monthLabel, periodLabel, rand, useReport } from './reportShared';
 import './reports.css';
 
@@ -485,6 +487,7 @@ function rangeProblem(from: string, to: string) {
 export default function ReportsPage() {
   const session = useSession();
   const manager = hasAnyRole(session, ['ADMIN', 'MANAGER']);
+  const admin = hasAnyRole(session, ['ADMIN']);
   const [params] = useSearchParams();
 
   const [mode, setMode] = useState<Mode>(() =>
@@ -623,7 +626,12 @@ export default function ReportsPage() {
               : 'Company figures from the imported weekly registers.'}
           </p>
         </div>
-        {csvHref && <Download href={csvHref} />}
+        <div className="rp-actions">
+          {admin && features.reportExport && mode === 'week' && week && (
+            <DownloadWeekWorkbook key={week} weekStarting={week} />
+          )}
+          {csvHref && <Download href={csvHref} />}
+        </div>
       </header>
 
       {error && <Failed message={error} />}
